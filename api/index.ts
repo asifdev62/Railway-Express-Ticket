@@ -1,5 +1,5 @@
+import "./src/platform/load-env";
+
 import { createApp } from "./src/api/app";
 
-const app = createApp();
-
-export default app;
+export default createApp();

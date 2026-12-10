@@ -1,6 +1,8 @@
 import type { Role } from "@repo/shared";
 import { headers } from "next/headers";
 
+import { apiInternalUrl } from "./api-url";
+
 export type ServerSession = {
   user: {
     id: string;
@@ -21,8 +23,7 @@ export async function getServerSession(): Promise<ServerSession | null> {
     return null;
   }
 
-  const apiUrl = process.env.API_INTERNAL_URL ?? "http://localhost:4000";
-  const response = await fetch(`${apiUrl}/api/auth/get-session`, {
+  const response = await fetch(`${apiInternalUrl}/api/auth/get-session`, {
     headers: { cookie },
     cache: "no-store",
   });

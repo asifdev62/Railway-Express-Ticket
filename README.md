@@ -34,6 +34,7 @@ maps are not modelled.
 
 ```
 api/            Express API and Better Auth host
+  index.ts        Vercel serverless entry that exports the Express app
   src/api/        HTTP layer: app, server, routers, middleware
   src/modules/    domain modules (routes, controller, schema, guards)
   src/application/ use cases and business rules
@@ -64,7 +65,8 @@ web app never connects to PostgreSQL directly.
    ```
 
 2. Create a local `.env` file at the repository root and fill in the variables listed under
-   [Environment variables](#environment-variables). The file is git-ignored.
+   [Environment variables](#environment-variables). The file is git-ignored. Both the API and the
+   web app read this single file.
 
 3. Point `DATABASE_URL` at a running PostgreSQL instance and set a 32+ character
    `BETTER_AUTH_SECRET`. The default expects a local database named `railway`.

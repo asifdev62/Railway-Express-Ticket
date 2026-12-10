@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 
-const apiInternalUrl = process.env.API_INTERNAL_URL ?? "http://localhost:4000";
+import { apiInternalUrl } from "./src/lib/api-url";
 
 const nextConfig: NextConfig = {
   transpilePackages: ["@repo/shared"],
