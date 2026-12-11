@@ -1,3 +1,4 @@
+import { db } from "@/config/db";
 import type { ObjectId } from "mongodb";
 
 export interface Train {
@@ -16,3 +17,5 @@ export interface Train {
   createdAt: Date;
   updatedAt: Date;
 }
+
+export const trainCollection = db.collection<Train>('trains')
