@@ -1,7 +1,19 @@
+import { Hero } from "@/components/hero";
+import { Navbar } from "@/components/navbar";
+
 export default function HomePage() {
   return (
-    <main className="flex min-h-screen items-center justify-center">
-      <h1 className="text-2xl font-semibold">Railway Ticket Express</h1>
-    </main>
+    <div className="min-h-screen bg-rail-cream text-rail-ink antialiased">
+      <a
+        href="#main-content"
+        className="sr-only rounded-lg bg-rail-blue px-4 py-2 text-sm font-semibold text-white focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[60]"
+      >
+        Skip to content
+      </a>
+      <Navbar />
+      <main id="main-content">
+        <Hero />
+      </main>
+    </div>
   );
 }

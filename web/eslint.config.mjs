@@ -4,6 +4,8 @@ import reactHooks from "eslint-plugin-react-hooks";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 
+const tsconfigRootDir = import.meta.dirname;
+
 export default tseslint.config(
   {
     ignores: [
@@ -13,6 +15,13 @@ export default tseslint.config(
       "**/coverage/**",
       "**/next-env.d.ts",
     ],
+  },
+  {
+    languageOptions: {
+      parserOptions: {
+        tsconfigRootDir,
+      },
+    },
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
