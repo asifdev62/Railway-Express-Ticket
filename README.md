@@ -17,18 +17,23 @@ A railway ticket booking platform built with Next.js, Express, and MongoDB.
 
 ## Repository layout
 
-There is a single `src/` directory. The Next.js app lives in `src/app` and the Express server
-lives in `src/api`.
+This is a pnpm workspace with two packages: the Next.js app in `web/` and the Express API in
+`api/`.
 
 ```
-src/
-  app/            Next.js App Router (pages, layout, styles)
-  components/     React components
-  lib/            Client-side helpers (API client, formatting)
-  types/          Shared TypeScript types
-  app.ts          Express app (server)
-  server.ts       Express server entry
-public/           Static assets
+web/
+  src/
+    app/          Next.js App Router (pages, layout, styles)
+    components/   React components
+    lib/          Client-side helpers (API client, formatting)
+    types/        Shared TypeScript types
+  public/         Static assets
+api/
+  src/
+    app.ts        Express app (server)
+    server.ts     Express server entry
+    modules/      Domain modules
+    routes/       API route wiring
 docs/             Product, architecture, and planning docs
 ```
 
@@ -49,7 +54,7 @@ browser stays same-origin.
    pnpm install
    ```
 
-2. Copy `.env.example` to `.env` and set `MONGODB_URI`.
+2. Copy `api/.env.example` to `api/.env` and set `MONGODB_URL`.
 
 3. Start the client and API together:
 
@@ -60,15 +65,15 @@ browser stays same-origin.
 | Service    | URL                          |
 | ---------- | ---------------------------- |
 | Web        | http://localhost:3000        |
-| API health | http://localhost:4000/health |
+| API        | http://localhost:5000        |
 
 ## Environment variables
 
 | Variable           | Scope | Default                              | Purpose                          |
 | ------------------ | ----- | ------------------------------------ | -------------------------------- |
 | `NODE_ENV`         | API   | `development`                        | Runtime mode                     |
-| `PORT`             | API   | `4000`                               | Express listen port              |
-| `MONGODB_URI`      | API   | `mongodb://127.0.0.1:27017/railway`  | MongoDB connection string        |
+| `PORT`             | API   | `5000`                               | Express listen port              |
+| `MONGODB_URL`      | API   | `mongodb://127.0.0.1:27017/railway`  | MongoDB connection string        |
 | `CORS_ORIGIN`      | API   | `http://localhost:3000`              | Allowed browser origin           |
 | `API_INTERNAL_URL` | Web   | `http://localhost:5000`              | Rewrite target for `/api/*`      |
 

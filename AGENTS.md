@@ -4,10 +4,10 @@ Project instructions for coding agents working in this repository.
 
 ## Project context
 
-Railway Ticket Express is a railway ticket booking platform. It is a single Next.js application
-with an Express API that shares one `src/` directory. The approved MVP covers search and book
-journeys, passenger accounts, and payments. Cancellation, refunds, waitlists, seat maps, classes,
-and multi-leg journeys are out of scope.
+Railway Ticket Express is a railway ticket booking platform. It is a pnpm workspace with a Next.js
+web app (`web/`) and an Express API (`api/`). The approved MVP covers search and book journeys,
+passenger accounts, and payments. Cancellation, refunds, waitlists, seat maps, classes, and
+multi-leg journeys are out of scope.
 
 ## Stack
 
@@ -22,21 +22,24 @@ Do not upgrade major versions without an explicit decision.
 ## Repository layout
 
 ```
-src/app          Next.js App Router (pages, layout, styles)
-src/components   React components
-src/lib          Client-side helpers
-src/types        Shared TypeScript types
-src/app.ts       Express app (server)
-src/server.ts    Express server entry
-public           Static assets
-docs             Project documentation
+web/                 Next.js app
+web/src/app          App Router (pages, layout, styles)
+web/src/components   React components
+web/src/lib          Client-side helpers
+web/src/types        Shared TypeScript types
+web/public           Static assets
+api/                 Express API
+api/src/app.ts       Express app (server)
+api/src/server.ts    Express server entry
+api/src/modules      Domain modules (route, controller, service, model)
+docs                 Project documentation
 ```
 
 ## Architecture rules
 
-1. **Respect the boundary.** The browser never imports server code from `src/api`. Client code
-   lives in `src/app`, `src/components`, and `src/lib`.
-2. **The API owns data access.** Only `src/api` connects to MongoDB. Never import Mongoose or
+1. **Respect the boundary.** The browser never imports server code from `api/src`. Client code
+   lives in `web/src/app`, `web/src/components`, and `web/src/lib`.
+2. **The API owns data access.** Only `api/src` connects to MongoDB. Never import Mongoose or
    connect to MongoDB from client components.
 3. **Layer the server.** Routes parse the request, controllers orchestrate, services hold business
    logic, and models define Mongoose schemas. Controllers do not build raw queries inline.

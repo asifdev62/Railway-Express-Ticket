@@ -8,45 +8,18 @@
   },
   "scripts": {
     "dev": "concurrently -n web,api -c blue,green \"pnpm dev:web\" \"pnpm dev:api\"",
-    "dev:web": "next dev --port 3000",
-    "dev:api": "tsx watch src/server.ts",
-    "build": "next build",
-    "start": "next start --port 3000",
-    "start:api": "tsx src/server.ts",
-    "lint": "eslint .",
-    "lint:fix": "eslint . --fix",
-    "typecheck": "tsc --noEmit",
+    "dev:web": "pnpm --filter @railway/web dev",
+    "dev:api": "pnpm --filter @railway/api dev",
+    "build": "pnpm --filter @railway/web build",
+    "start": "pnpm --filter @railway/web start",
+    "start:api": "pnpm --filter @railway/api start",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
-  "dependencies": {
-    "cors": "^2.8.5",
-    "dotenv": "^18.0.10",
-    "express": "^5.3.0",
-    "helmet": "^8.3.0",
-    "mongodb": "^7.10.0",
-    "mongoose": "^8.9.5",
-    "next": "^16.5.0",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1"
-  },
   "devDependencies": {
-    "@eslint/js": "^9.39.5",
-    "@tailwindcss/postcss": "^4.3.5",
-    "@types/cors": "^2.8.19",
-    "@types/express": "^5.0.6",
-    "@types/node": "^24.19.4",
-    "@types/react": "^19.3.3",
-    "@types/react-dom": "^19.3.0",
     "concurrently": "^9.1.2",
-    "eslint": "^9.39.5",
-    "eslint-config-prettier": "^10.1.9",
-    "eslint-plugin-react-hooks": "^7.1.1",
-    "globals": "^17.15.0",
-    "prettier": "^3.10.2",
-    "tailwindcss": "^4.3.5",
-    "tsx": "^4.23.15",
-    "typescript": "~5.9.3",
-    "typescript-eslint": "^8.74.0"
+    "prettier": "^3.10.2"
   }
 }
