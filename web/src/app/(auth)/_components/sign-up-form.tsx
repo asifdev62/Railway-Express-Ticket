@@ -4,8 +4,8 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Info, Loader2, Lock, Mail, UserRound, UserPlus } from "lucide-react";
 
-import { AuthError } from "@/components/auth/auth-error";
-import { TextField } from "@/components/auth/text-field";
+import { AuthError } from "./auth-error";
+import { TextField } from "./text-field";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 
