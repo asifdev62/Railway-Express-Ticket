@@ -54,7 +54,8 @@ browser stays same-origin.
    pnpm install
    ```
 
-2. Copy `api/.env.example` to `api/.env` and set `MONGODB_URL`.
+2. Configure the local env files. Set `MONGODB_URL` in `api/.env` (plus `BETTER_AUTH_SECRET`) and
+   `API_INTERNAL_URL` in `web/.env` if your API runs elsewhere. Both files are gitignored.
 
 3. Start the client and API together:
 
@@ -76,6 +77,7 @@ browser stays same-origin.
 | `MONGODB_URL`      | API   | `mongodb://127.0.0.1:27017/railway`  | MongoDB connection string        |
 | `CORS_ORIGIN`      | API   | `http://localhost:3000`              | Allowed browser origin           |
 | `API_INTERNAL_URL` | Web   | `http://localhost:5000`              | Rewrite target for `/api/*`      |
+| `ADMIN_EMAILS`     | API   | —                                    | Comma-separated admin bootstrap  |
 
 ## Scripts
 

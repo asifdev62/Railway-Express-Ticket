@@ -4,9 +4,8 @@ import type { NextFunction, Request, Response } from "express";
 import { auth } from "./auth";
 
 /**
- * Requires a signed-in user. Role checks are intentionally not applied yet;
- * the admin console will be gated behind `admin` once the dashboard is
- * protected.
+ * Requires a signed-in user. Use `requireRole` when the route also needs a
+ * specific role.
  */
 export async function requireAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
   const session = await auth.api.getSession({

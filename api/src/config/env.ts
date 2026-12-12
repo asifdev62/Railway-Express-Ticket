@@ -20,6 +20,23 @@ function readPort(value: string | undefined): number {
   return port;
 }
 
+function readEmailList(name: string): readonly string[] {
+  const value = process.env[name]?.trim();
+
+  if (!value) {
+    return [];
+  }
+
+  return Array.from(
+    new Set(
+      value
+        .split(",")
+        .map((email) => email.trim().toLowerCase())
+        .filter(Boolean),
+    ),
+  );
+}
+
 const betterAuthSecret = readRequired("BETTER_AUTH_SECRET");
 
 if (betterAuthSecret.length < 32) {
@@ -35,4 +52,5 @@ export const env = {
   betterAuthSecret,
   betterAuthUrl: process.env.BETTER_AUTH_URL?.trim() || "http://localhost:3000",
   corsOrigin: process.env.CORS_ORIGIN?.trim() || "http://localhost:3000",
+  adminEmails: readEmailList("ADMIN_EMAILS"),
 } as const;

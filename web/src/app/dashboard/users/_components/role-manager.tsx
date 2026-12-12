@@ -180,8 +180,8 @@ export function RoleManager() {
           Users & Roles
         </h1>
         <p className="max-w-2xl text-sm leading-6 text-rail-ink-muted">
-          Promote or demote accounts between passenger, operator, and admin access. The dashboard is
-          not role-restricted yet, so any signed-in account can use this page for now.
+          Promote or demote accounts between passenger, operator, and admin access. Only admins can
+          view this page and change roles; the API enforces the same rule.
         </p>
       </header>
 

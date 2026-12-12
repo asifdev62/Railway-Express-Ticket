@@ -2,6 +2,10 @@ export const userRoles = ["passenger", "operator", "admin"] as const;
 
 export type UserRole = (typeof userRoles)[number];
 
+export function isUserRole(value: unknown): value is UserRole {
+  return typeof value === "string" && (userRoles as readonly string[]).includes(value);
+}
+
 export const userRoleLabels: Record<UserRole, string> = {
   passenger: "Passenger",
   operator: "Operator",

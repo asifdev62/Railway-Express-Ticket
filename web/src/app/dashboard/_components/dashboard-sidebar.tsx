@@ -8,39 +8,92 @@ import {
   MapPin,
   Route,
   ScrollText,
+  Search,
   Ticket,
   TrainFront,
+  User,
   Users,
+  type LucideIcon,
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import type { UserRole } from "@/types/user";
 
-const sections = [
+type NavLink = {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  roles: readonly UserRole[];
+};
+
+type NavSection = {
+  title: string | null;
+  links: NavLink[];
+};
+
+const sections: NavSection[] = [
   {
     title: null,
-    links: [{ href: "/dashboard", label: "Overview", icon: LayoutDashboard }],
+    links: [
+      {
+        href: "/dashboard",
+        label: "Overview",
+        icon: LayoutDashboard,
+        roles: ["admin", "operator", "passenger"],
+      },
+    ],
   },
   {
     title: "Catalog",
     links: [
-      { href: "/dashboard/stations", label: "Stations", icon: MapPin },
-      { href: "/dashboard/trains", label: "Trains & Coaches", icon: TrainFront },
-      { href: "/dashboard/routes", label: "Routes", icon: Route },
-      { href: "/dashboard/schedules", label: "Schedules", icon: CalendarClock },
+      { href: "/dashboard/stations", label: "Stations", icon: MapPin, roles: ["admin"] },
+      {
+        href: "/dashboard/trains",
+        label: "Trains & Coaches",
+        icon: TrainFront,
+        roles: ["admin"],
+      },
+      { href: "/dashboard/routes", label: "Routes", icon: Route, roles: ["admin"] },
     ],
   },
   {
     title: "Operations",
     links: [
-      { href: "/dashboard/users", label: "Users & Roles", icon: Users },
-      { href: "/dashboard/bookings", label: "Bookings", icon: Ticket },
-      { href: "/dashboard/audit", label: "Audit Logs", icon: ScrollText },
+      {
+        href: "/dashboard/schedules",
+        label: "Schedules",
+        icon: CalendarClock,
+        roles: ["admin", "operator"],
+      },
+      {
+        href: "/dashboard/bookings",
+        label: "Bookings",
+        icon: Ticket,
+        roles: ["admin", "operator"],
+      },
+      { href: "/dashboard/users", label: "Users & Roles", icon: Users, roles: ["admin"] },
+      { href: "/dashboard/audit", label: "Audit Logs", icon: ScrollText, roles: ["admin"] },
     ],
   },
-] as const;
+  {
+    title: "My travel",
+    links: [
+      { href: "/search", label: "Find Trains", icon: Search, roles: ["passenger"] },
+      { href: "/bookings", label: "My Bookings", icon: Ticket, roles: ["passenger"] },
+      { href: "/profile", label: "My Profile", icon: User, roles: ["passenger"] },
+    ],
+  },
+];
 
-export function DashboardSidebar() {
+export function DashboardSidebar({ role }: { role: UserRole }) {
   const pathname = usePathname();
+
+  const visibleSections = sections
+    .map((section) => ({
+      ...section,
+      links: section.links.filter((link) => link.roles.includes(role)),
+    }))
+    .filter((section) => section.links.length > 0);
 
   const isActive = (href: string) =>
     href === "/dashboard" ? pathname === "/dashboard" : pathname.startsWith(href);
@@ -49,7 +102,7 @@ export function DashboardSidebar() {
     <aside aria-label="Dashboard navigation" className="lg:w-64 lg:shrink-0">
       <div className="rounded-2xl border border-rail-border bg-rail-paper p-2 lg:sticky lg:top-24">
         <div className="flex items-start gap-1 overflow-x-auto lg:flex-col lg:gap-0 lg:overflow-visible">
-          {sections.map((section, index) => (
+          {visibleSections.map((section, index) => (
             <div
               key={section.title ?? `section-${index}`}
               className={cn(

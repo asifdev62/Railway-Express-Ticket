@@ -34,7 +34,6 @@ playwright/.cache/
 # Environment
 .env
 .env.*
-!.env.example
 
 # Logs
 *.log

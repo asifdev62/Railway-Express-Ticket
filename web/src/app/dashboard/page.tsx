@@ -1,29 +1,45 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
+  AlertTriangle,
   ArrowRight,
   CalendarClock,
   MapPin,
   Route,
   ScrollText,
+  Search,
   Ticket,
   TrainFront,
+  UserRound,
   Users,
+  type LucideIcon,
 } from "lucide-react";
 
+import { requireSession } from "@/lib/dashboard-access";
 import { cn } from "@/lib/utils";
+import { userRoleLabels, type UserRole } from "@/types/user";
 
 export const metadata: Metadata = {
   title: "Dashboard | Railway Ticket Express",
-  description: "Manage users, catalog, and bookings from the Railway Express console.",
+  description: "Role-aware dashboard for passengers, operators, and admins.",
 };
 
-const modules = [
+type DashboardModule = {
+  href: string;
+  title: string;
+  description: string;
+  icon: LucideIcon;
+  roles: readonly UserRole[];
+  available: boolean;
+};
+
+const modules: DashboardModule[] = [
   {
     href: "/dashboard/users",
     title: "Users & Roles",
     description: "Promote accounts to operator or admin, or return them to passenger access.",
     icon: Users,
+    roles: ["admin"],
     available: true,
   },
   {
@@ -31,6 +47,7 @@ const modules = [
     title: "Stations",
     description: "Maintain station codes, cities, and active status.",
     icon: MapPin,
+    roles: ["admin"],
     available: false,
   },
   {
@@ -38,6 +55,7 @@ const modules = [
     title: "Trains & Coaches",
     description: "Configure trains and their coach layouts.",
     icon: TrainFront,
+    roles: ["admin"],
     available: false,
   },
   {
@@ -45,13 +63,15 @@ const modules = [
     title: "Routes",
     description: "Build ordered stops with travel offsets.",
     icon: Route,
+    roles: ["admin"],
     available: false,
   },
   {
     href: "/dashboard/schedules",
     title: "Schedules",
-    description: "Publish bookable departures and update their status.",
+    description: "Review published departures and schedule status.",
     icon: CalendarClock,
+    roles: ["admin", "operator"],
     available: false,
   },
   {
@@ -59,6 +79,7 @@ const modules = [
     title: "Bookings",
     description: "Search bookings by reference and review booking status.",
     icon: Ticket,
+    roles: ["admin", "operator"],
     available: false,
   },
   {
@@ -66,31 +87,100 @@ const modules = [
     title: "Audit Logs",
     description: "Review admin actions and status changes.",
     icon: ScrollText,
+    roles: ["admin"],
     available: false,
   },
-] as const;
+  {
+    href: "/search",
+    title: "Find Trains",
+    description: "Search live schedules and start a new journey.",
+    icon: Search,
+    roles: ["passenger"],
+    available: false,
+  },
+  {
+    href: "/bookings",
+    title: "My Bookings",
+    description: "View your bookings, ticket references, and journey status.",
+    icon: Ticket,
+    roles: ["passenger"],
+    available: false,
+  },
+  {
+    href: "/profile",
+    title: "My Profile",
+    description: "Keep your account details up to date.",
+    icon: UserRound,
+    roles: ["passenger"],
+    available: false,
+  },
+];
 
-export default function DashboardPage() {
+const roleBadgeClasses: Record<UserRole, string> = {
+  passenger: "bg-rail-mist text-rail-green-dark",
+  operator: "bg-rail-sand/50 text-rail-gold-dark",
+  admin: "bg-rail-blue/10 text-rail-blue",
+};
+
+const roleHeadings: Record<UserRole, string> = {
+  passenger: "Passenger dashboard",
+  operator: "Operator dashboard",
+  admin: "Admin dashboard",
+};
+
+const roleDescriptions: Record<UserRole, string> = {
+  passenger: "Search for trains and keep track of your upcoming journeys.",
+  operator: "Review schedules and bookings. Catalog and user management stay with admins.",
+  admin: "Manage the catalog, user access, and bookings from one place.",
+};
+
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
+  const user = await requireSession();
+  const { denied } = await searchParams;
+  const firstName = user.name.trim().split(/\s+/)[0] ?? "";
+  const visibleModules = modules.filter((module) => module.roles.includes(user.role));
+
   return (
     <section className="space-y-6">
       <header className="rounded-2xl border border-rail-border bg-rail-paper px-6 py-7 sm:px-8">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-rail-blue">
-          Railway Express
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-rail-blue">
+            Railway Express
+          </p>
+          <span
+            className={cn(
+              "rounded-full px-2.5 py-1 text-[11px] font-semibold",
+              roleBadgeClasses[user.role],
+            )}
+          >
+            {userRoleLabels[user.role]}
+          </span>
+        </div>
         <h1 className="mt-2 text-2xl font-bold tracking-tight text-rail-ink sm:text-3xl">
-          Admin dashboard
+          {roleHeadings[user.role]}
         </h1>
         <p className="mt-3 max-w-2xl text-sm leading-6 text-rail-ink-muted">
-          Manage the catalog, user access, and bookings from one place. Modules marked coming soon
-          are next on the build list.
-        </p>
-        <p className="mt-4 inline-flex rounded-full border border-rail-gold/50 bg-rail-gold/10 px-3 py-1 text-xs font-medium text-rail-gold-dark">
-          Role protection will be enabled with the dashboard session guard.
+          {firstName ? `Welcome back, ${firstName}. ` : null}
+          {roleDescriptions[user.role]}
         </p>
       </header>
 
+      {denied === "1" ? (
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-xl border border-rail-red/20 bg-rail-red/5 px-4 py-3 text-sm text-rail-red-dark"
+        >
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <p>You do not have access to that area. Your role only allows the links shown here.</p>
+        </div>
+      ) : null}
+
       <div className="grid gap-4 sm:grid-cols-2">
-        {modules.map((module) => {
+        {visibleModules.map((module) => {
           const Icon = module.icon;
 
           return (
