@@ -55,6 +55,30 @@ export function formatCurrency(value: number) {
   return `৳ ${new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(value)}`;
 }
 
+/** Formats the journey length between two ISO timestamps, e.g. "3h 20m". */
+export function formatDuration(departureTime: string | null, arrivalTime: string | null) {
+  if (!departureTime || !arrivalTime) {
+    return "—";
+  }
+
+  const departure = new Date(departureTime).getTime();
+  const arrival = new Date(arrivalTime).getTime();
+
+  if (!Number.isFinite(departure) || !Number.isFinite(arrival) || arrival <= departure) {
+    return "—";
+  }
+
+  const totalMinutes = Math.round((arrival - departure) / 60_000);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+
+  if (hours === 0) {
+    return `${minutes}m`;
+  }
+
+  return minutes === 0 ? `${hours}h` : `${hours}h ${minutes}m`;
+}
+
 // Bangladesh has used a fixed UTC+6 offset since 2009 and does not observe DST.
 const DHAKA_OFFSET_MS = 6 * 60 * 60 * 1000;
 

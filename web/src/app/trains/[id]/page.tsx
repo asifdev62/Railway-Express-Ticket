@@ -17,7 +17,13 @@ import {
 
 import { Footer } from "@/components/footer";
 import { Navbar } from "@/components/navbar";
-import { formatCurrency, formatDate, formatDateTime, formatTime } from "@/lib/format";
+import {
+  formatCurrency,
+  formatDate,
+  formatDateTime,
+  formatDuration,
+  formatTime,
+} from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { trainTypeLabels, type Train, type TrainSeatMap } from "@/types/train";
 
@@ -62,25 +68,6 @@ const getSeatMap = cache(async (id: string): Promise<TrainSeatMap | null> => {
     return null;
   }
 });
-
-function getDuration(departureTime: string, arrivalTime: string) {
-  const departure = new Date(departureTime).getTime();
-  const arrival = new Date(arrivalTime).getTime();
-
-  if (!Number.isFinite(departure) || !Number.isFinite(arrival) || arrival <= departure) {
-    return "—";
-  }
-
-  const totalMinutes = Math.round((arrival - departure) / 60_000);
-  const hours = Math.floor(totalMinutes / 60);
-  const minutes = totalMinutes % 60;
-
-  if (hours === 0) {
-    return `${minutes}m`;
-  }
-
-  return minutes === 0 ? `${hours}h` : `${hours}h ${minutes}m`;
-}
 
 function InfoTile({
   icon: Icon,
@@ -296,7 +283,7 @@ export default async function TrainDetailsPage({ params }: { params: Promise<{ i
                       </h2>
                       <span className="inline-flex items-center gap-1.5 rounded-full bg-rail-cream px-2.5 py-1 text-[11px] font-semibold text-rail-ink-muted">
                         <Clock3 className="size-3.5 text-rail-blue" aria-hidden="true" />
-                        {getDuration(train.departureTime, train.arrivalTime)}
+                        {formatDuration(train.departureTime, train.arrivalTime)}
                       </span>
                     </div>
 
@@ -325,7 +312,7 @@ export default async function TrainDetailsPage({ params }: { params: Promise<{ i
                           <span className="absolute right-0 top-1/2 size-2 -translate-y-1/2 rounded-full bg-rail-blue" />
                         </div>
                         <span className="text-[11px] font-medium text-rail-ink-muted">
-                          {getDuration(train.departureTime, train.arrivalTime)}
+                          {formatDuration(train.departureTime, train.arrivalTime)}
                         </span>
                       </div>
 
