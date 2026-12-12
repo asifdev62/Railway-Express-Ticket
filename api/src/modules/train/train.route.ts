@@ -1,5 +1,17 @@
 import { Router } from "express";
 
-import trainController from "./train.controller";
+import { requireRole } from "@/auth/require-role";
+
+import {
+  createTrainController,
+  deleteTrainController,
+  getTrains,
+  updateTrainController,
+} from "./train.controller";
+
 export const trainRouter = Router();
-trainRouter.get('/',trainController.getAllTrains)
+
+trainRouter.get("/", getTrains);
+trainRouter.post("/", requireRole("admin", "operator"), createTrainController);
+trainRouter.patch("/:id", requireRole("admin", "operator"), updateTrainController);
+trainRouter.delete("/:id", requireRole("admin", "operator"), deleteTrainController);

@@ -1,0 +1,73 @@
+const dateTimeFormatter = new Intl.DateTimeFormat("en-GB", {
+  day: "2-digit",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Asia/Dhaka",
+});
+
+const timeFormatter = new Intl.DateTimeFormat("en-GB", {
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Asia/Dhaka",
+});
+
+export function formatDateTime(value: string | null) {
+  if (!value) {
+    return "—";
+  }
+
+  const date = new Date(value);
+
+  return Number.isNaN(date.getTime()) ? "—" : dateTimeFormatter.format(date);
+}
+
+export function formatTime(value: string | null) {
+  if (!value) {
+    return "—";
+  }
+
+  const date = new Date(value);
+
+  return Number.isNaN(date.getTime()) ? "—" : timeFormatter.format(date);
+}
+
+export function formatCurrency(value: number) {
+  return `৳ ${new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(value)}`;
+}
+
+// Bangladesh has used a fixed UTC+6 offset since 2009 and does not observe DST.
+const DHAKA_OFFSET_MS = 6 * 60 * 60 * 1000;
+
+/**
+ * Converts an ISO timestamp into a `datetime-local` value using Dhaka wall
+ * time, which matches how train times are displayed across the app.
+ */
+export function toDateTimeLocalValue(value: string | null) {
+  if (!value) {
+    return "";
+  }
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return "";
+  }
+
+  return new Date(date.getTime() + DHAKA_OFFSET_MS).toISOString().slice(0, 16);
+}
+
+/**
+ * Parses a `datetime-local` value as Dhaka wall time and returns an ISO string.
+ */
+export function fromDhakaDateTimeInput(value: string): string | null {
+  if (!value) {
+    return null;
+  }
+
+  const normalized = value.length === 16 ? `${value}:00` : value;
+  const date = new Date(`${normalized}+06:00`);
+
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
