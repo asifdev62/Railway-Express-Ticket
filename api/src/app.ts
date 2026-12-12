@@ -1,12 +1,24 @@
-import express, { type Express, type Request, type Response } from 'express';
-import router from './routes';
+import { toNodeHandler } from "better-auth/node";
+import express, { type Express, type Request, type Response } from "express";
+import helmet from "helmet";
+
+import { auth } from "@/auth/auth";
+import router from "@/routes";
 
 const app: Express = express();
 
-app.use('/api/v1', router)
+app.disable("x-powered-by");
+app.use(helmet());
 
-app.get('/', (req: Request, res: Response) => {
-  res.send('Hello Rail Buddy!');
+// Better Auth must be mounted before body-parsing middleware.
+app.all("/api/auth/*splat", toNodeHandler(auth));
+
+app.use(express.json({ limit: "100kb" }));
+
+app.use("/api/v1", router);
+
+app.get("/", (_req: Request, res: Response) => {
+  res.send("Hello Rail Buddy!");
 });
 
 export default app;

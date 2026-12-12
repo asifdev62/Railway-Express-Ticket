@@ -66,12 +66,12 @@ export function Navbar() {
 
         <div className="hidden items-center gap-2 md:flex">
           <Link
-            href="/login"
+            href="/sign-in"
             className="rounded-md px-3 py-2 text-sm font-medium text-rail-ink/80 transition-colors hover:text-rail-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rail-blue focus-visible:ring-offset-2 focus-visible:ring-offset-rail-cream"
           >
             Login
           </Link>
-          <Link href="/register" className={primaryButtonClasses}>
+          <Link href="/sign-up" className={primaryButtonClasses}>
             Get Started
           </Link>
         </div>
@@ -125,14 +125,14 @@ export function Navbar() {
 
           <div className="mx-auto flex max-w-6xl flex-col gap-2 border-t border-rail-border px-6 py-4">
             <Link
-              href="/login"
+              href="/sign-in"
               onClick={() => setIsMenuOpen(false)}
               className="rounded-lg px-3 py-3 text-sm font-medium text-rail-ink/80 transition-colors hover:bg-rail-paper hover:text-rail-blue"
             >
               Login
             </Link>
             <Link
-              href="/register"
+              href="/sign-up"
               onClick={() => setIsMenuOpen(false)}
               className={cn(primaryButtonClasses, "w-full justify-center")}
             >

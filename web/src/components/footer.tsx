@@ -15,8 +15,8 @@ const footerNav = [
   {
     title: "Account",
     links: [
-      { href: "/login", label: "Sign in" },
-      { href: "/register", label: "Create account" },
+      { href: "/sign-in", label: "Sign in" },
+      { href: "/sign-up", label: "Create account" },
     ],
   },
 ] as const;
