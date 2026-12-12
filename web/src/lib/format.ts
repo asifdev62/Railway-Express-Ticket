@@ -13,6 +13,24 @@ const timeFormatter = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Dhaka",
 });
 
+const dateFormatter = new Intl.DateTimeFormat("en-GB", {
+  weekday: "short",
+  day: "2-digit",
+  month: "short",
+  year: "numeric",
+  timeZone: "Asia/Dhaka",
+});
+
+export function formatDate(value: string | null) {
+  if (!value) {
+    return "—";
+  }
+
+  const date = new Date(value);
+
+  return Number.isNaN(date.getTime()) ? "—" : dateFormatter.format(date);
+}
+
 export function formatDateTime(value: string | null) {
   if (!value) {
     return "—";

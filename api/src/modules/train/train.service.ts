@@ -96,6 +96,16 @@ export async function listTrains(filters: ListTrainsFilters): Promise<TrainDto[]
     );
 }
 
+export async function getTrainById(id: string): Promise<TrainDto | null> {
+  if (!ObjectId.isValid(id)) {
+    return null;
+  }
+
+  const train = await trainCollection.findOne({ _id: new ObjectId(id) });
+
+  return train ? toTrainDto(train) : null;
+}
+
 export async function createTrain(input: TrainInput): Promise<TrainDto> {
   const now = new Date();
   const document: Train = { ...input, createdAt: now, updatedAt: now };

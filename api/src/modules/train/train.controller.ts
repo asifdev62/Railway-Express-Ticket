@@ -1,7 +1,7 @@
 import type { Request, Response } from "express";
 
 import { isTrainStatus, isTrainType, type TrainInput } from "./train.model";
-import { createTrain, deleteTrain, listTrains, updateTrain } from "./train.service";
+import { createTrain, deleteTrain, getTrainById, listTrains, updateTrain } from "./train.service";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -141,6 +141,20 @@ export async function getTrains(req: Request, res: Response) {
   });
 
   res.json({ data: trains });
+}
+
+export async function getTrainByIdController(req: Request, res: Response) {
+  const id = typeof req.params.id === "string" ? req.params.id : "";
+  const train = await getTrainById(id);
+
+  if (!train) {
+    res.status(404).json({
+      error: { code: "TRAIN_NOT_FOUND", message: "The requested train does not exist." },
+    });
+    return;
+  }
+
+  res.json({ data: train });
 }
 
 export async function createTrainController(req: Request, res: Response) {

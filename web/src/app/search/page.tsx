@@ -1,5 +1,14 @@
 import type { Metadata } from "next";
-import { ArrowRight, CalendarDays, MapPin, Search, TrainFront, Users } from "lucide-react";
+import Link from "next/link";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  CalendarDays,
+  MapPin,
+  Search,
+  TrainFront,
+  Users,
+} from "lucide-react";
 
 import { Footer } from "@/components/footer";
 import { Navbar } from "@/components/navbar";
@@ -234,57 +243,66 @@ export default async function SearchPage({
             <ul className="mt-5 space-y-4">
               {trains.map((train) => (
                 <li key={train.id}>
-                  <Card className="border border-rail-border bg-rail-paper ring-0">
-                    <CardContent className="grid gap-5 p-5 sm:grid-cols-[1fr_auto] sm:items-center">
-                      <div className="min-w-0 space-y-3">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="text-base font-semibold text-rail-ink">
-                            {train.trainName}
-                          </h3>
-                          <span className="rounded-full bg-rail-blue/10 px-2 py-0.5 text-[11px] font-semibold text-rail-blue">
-                            {trainTypeLabels[train.trainType]}
-                          </span>
-                          <span className="text-xs font-medium text-rail-ink-muted">
-                            #{train.trainNumber}
-                          </span>
+                  <Link
+                    href={`/trains/${train.id}`}
+                    className="group block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rail-blue focus-visible:ring-offset-2 focus-visible:ring-offset-rail-cream"
+                  >
+                    <Card className="border border-rail-border bg-rail-paper ring-0 transition-all duration-200 group-hover:-translate-y-0.5 group-hover:border-rail-blue/40 group-hover:shadow-md group-hover:shadow-rail-ink/5">
+                      <CardContent className="grid gap-5 p-5 sm:grid-cols-[1fr_auto] sm:items-center">
+                        <div className="min-w-0 space-y-3">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h3 className="text-base font-semibold text-rail-ink">
+                              {train.trainName}
+                            </h3>
+                            <span className="rounded-full bg-rail-blue/10 px-2 py-0.5 text-[11px] font-semibold text-rail-blue">
+                              {trainTypeLabels[train.trainType]}
+                            </span>
+                            <span className="text-xs font-medium text-rail-ink-muted">
+                              #{train.trainNumber}
+                            </span>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-rail-ink">
+                            <span>{train.from}</span>
+                            <ArrowRight className="size-4 text-rail-ink-muted" aria-hidden="true" />
+                            <span>{train.to}</span>
+                          </div>
+
+                          <div className="grid gap-2 text-xs text-rail-ink-muted sm:grid-cols-2 lg:grid-cols-3">
+                            <span className="inline-flex items-center gap-1.5">
+                              <CalendarDays
+                                className="size-3.5 text-rail-blue/70"
+                                aria-hidden="true"
+                              />
+                              Departs {formatDateTime(train.departureTime)}
+                            </span>
+                            <span className="inline-flex items-center gap-1.5">
+                              <CalendarDays
+                                className="size-3.5 text-rail-blue/70"
+                                aria-hidden="true"
+                              />
+                              Arrives {formatDateTime(train.arrivalTime)}
+                            </span>
+                            <span className="inline-flex items-center gap-1.5">
+                              <Users className="size-3.5 text-rail-blue/70" aria-hidden="true" />
+                              {train.availableSeats} of {train.totalSeats} seats available
+                            </span>
+                          </div>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-rail-ink">
-                          <span>{train.from}</span>
-                          <ArrowRight className="size-4 text-rail-ink-muted" aria-hidden="true" />
-                          <span>{train.to}</span>
-                        </div>
-
-                        <div className="grid gap-2 text-xs text-rail-ink-muted sm:grid-cols-2 lg:grid-cols-3">
-                          <span className="inline-flex items-center gap-1.5">
-                            <CalendarDays
-                              className="size-3.5 text-rail-blue/70"
-                              aria-hidden="true"
-                            />
-                            Departs {formatDateTime(train.departureTime)}
-                          </span>
-                          <span className="inline-flex items-center gap-1.5">
-                            <CalendarDays
-                              className="size-3.5 text-rail-blue/70"
-                              aria-hidden="true"
-                            />
-                            Arrives {formatDateTime(train.arrivalTime)}
-                          </span>
-                          <span className="inline-flex items-center gap-1.5">
-                            <Users className="size-3.5 text-rail-blue/70" aria-hidden="true" />
-                            {train.availableSeats} of {train.totalSeats} seats available
+                        <div className="border-t border-rail-border pt-4 sm:border-l sm:border-t-0 sm:pl-5 sm:pt-0 sm:text-right">
+                          <p className="text-lg font-bold text-rail-blue">
+                            {formatCurrency(train.ticketPrice)}
+                          </p>
+                          <p className="text-xs text-rail-ink-muted">per seat</p>
+                          <span className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-rail-blue transition-transform group-hover:translate-x-0.5">
+                            View details
+                            <ArrowUpRight className="size-3.5" aria-hidden="true" />
                           </span>
                         </div>
-                      </div>
-
-                      <div className="border-t border-rail-border pt-4 sm:border-l sm:border-t-0 sm:pl-5 sm:pt-0 sm:text-right">
-                        <p className="text-lg font-bold text-rail-blue">
-                          {formatCurrency(train.ticketPrice)}
-                        </p>
-                        <p className="text-xs text-rail-ink-muted">per seat</p>
-                      </div>
-                    </CardContent>
-                  </Card>
+                      </CardContent>
+                    </Card>
+                  </Link>
                 </li>
               ))}
             </ul>

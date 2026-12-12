@@ -1,9 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 import {
   AlertTriangle,
   ArrowRight,
+  ArrowUpRight,
   CheckCircle2,
   Info,
   Loader2,
@@ -502,6 +504,15 @@ export function TrainManager() {
                     </TableCell>
                     <TableCell>
                       <div className="flex justify-end gap-1.5">
+                        <Link
+                          href={`/trains/${train.id}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex h-7 items-center gap-1 rounded-lg px-2.5 text-[0.8rem] font-medium text-rail-ink-muted transition-colors hover:bg-rail-cream hover:text-rail-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rail-blue focus-visible:ring-offset-1 focus-visible:ring-offset-rail-paper"
+                        >
+                          <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                          View
+                        </Link>
                         <Button
                           type="button"
                           variant="ghost"
