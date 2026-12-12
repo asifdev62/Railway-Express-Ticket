@@ -53,10 +53,10 @@ const modules: DashboardModule[] = [
   {
     href: "/dashboard/trains",
     title: "Trains & Coaches",
-    description: "Configure trains and their coach layouts.",
+    description: "Capture train, route, schedule, and seat details for the catalog.",
     icon: TrainFront,
-    roles: ["admin"],
-    available: false,
+    roles: ["admin", "operator"],
+    available: true,
   },
   {
     href: "/dashboard/routes",
@@ -130,7 +130,8 @@ const roleHeadings: Record<UserRole, string> = {
 
 const roleDescriptions: Record<UserRole, string> = {
   passenger: "Search for trains and keep track of your upcoming journeys.",
-  operator: "Review schedules and bookings. Catalog and user management stay with admins.",
+  operator:
+    "Capture train details and review schedules and bookings. User and role management stays with admins.",
   admin: "Manage the catalog, user access, and bookings from one place.",
 };
 

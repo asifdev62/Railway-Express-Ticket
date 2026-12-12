@@ -51,7 +51,7 @@ const sections: NavSection[] = [
         href: "/dashboard/trains",
         label: "Trains & Coaches",
         icon: TrainFront,
-        roles: ["admin"],
+        roles: ["admin", "operator"],
       },
       { href: "/dashboard/routes", label: "Routes", icon: Route, roles: ["admin"] },
     ],
