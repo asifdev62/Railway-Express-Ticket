@@ -7,6 +7,51 @@ export type TrainType = (typeof trainTypes)[number];
 export const trainStatuses = ["active", "cancelled"] as const;
 export type TrainStatus = (typeof trainStatuses)[number];
 
+export const seatStatuses = ["available", "booked"] as const;
+export type SeatStatus = (typeof seatStatuses)[number];
+
+/** A seat type inside a main class, e.g. "AC Chair" inside "Air Conditioned". */
+export interface SeatCategory {
+  code: string;
+  name: string;
+  seatCount: number;
+  fare: number;
+}
+
+/** A main travel class, e.g. "Air Conditioned", "First Class", "Second Class". */
+export interface SeatClass {
+  code: string;
+  name: string;
+  categories: SeatCategory[];
+}
+
+export interface SeatMapSeat {
+  id: string;
+  label: string;
+  status: SeatStatus;
+}
+
+export interface SeatMapCategory {
+  code: string;
+  name: string;
+  fare: number;
+  seatCount: number;
+  seats: SeatMapSeat[];
+}
+
+export interface SeatMapClass {
+  code: string;
+  name: string;
+  categories: SeatMapCategory[];
+}
+
+export interface TrainSeatMap {
+  trainId: string;
+  totalSeats: number;
+  availableSeats: number;
+  classes: SeatMapClass[];
+}
+
 export function isTrainType(value: unknown): value is TrainType {
   return typeof value === "string" && (trainTypes as readonly string[]).includes(value);
 }
@@ -27,6 +72,9 @@ export interface Train {
   totalSeats: number;
   availableSeats: number;
   ticketPrice: number;
+  seatClasses?: SeatClass[];
+  /** Legacy flat categories from before seat classes existed. */
+  seatCategories?: SeatCategory[];
   status: TrainStatus;
   createdAt: Date | string;
   updatedAt: Date | string;
@@ -44,6 +92,7 @@ export interface TrainDto {
   totalSeats: number;
   availableSeats: number;
   ticketPrice: number;
+  seatClasses: SeatClass[];
   status: TrainStatus;
   createdAt: string | null;
   updatedAt: string | null;
@@ -60,6 +109,7 @@ export interface TrainInput {
   totalSeats: number;
   availableSeats: number;
   ticketPrice: number;
+  seatClasses: SeatClass[];
   status: TrainStatus;
 }
 

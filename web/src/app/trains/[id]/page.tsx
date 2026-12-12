@@ -19,8 +19,10 @@ import { Footer } from "@/components/footer";
 import { Navbar } from "@/components/navbar";
 import { formatCurrency, formatDate, formatDateTime, formatTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { trainTypeLabels, type Train } from "@/types/train";
+import { trainTypeLabels, type Train, type TrainSeatMap } from "@/types/train";
 
+import { SeatMap } from "./_components/seat-map";
+import { SeatSelectionProvider } from "./_components/seat-selection";
 import { TrainActions } from "./_components/train-actions";
 
 const apiInternalUrl = process.env.API_INTERNAL_URL ?? "http://localhost:5000";
@@ -36,6 +38,24 @@ const getTrain = cache(async (id: string): Promise<Train | null> => {
     }
 
     const payload = (await response.json()) as { data?: Train };
+
+    return payload.data ?? null;
+  } catch {
+    return null;
+  }
+});
+
+const getSeatMap = cache(async (id: string): Promise<TrainSeatMap | null> => {
+  try {
+    const response = await fetch(`${apiInternalUrl}/api/v1/trains/${id}/seats`, {
+      cache: "no-store",
+    });
+
+    if (!response.ok) {
+      return null;
+    }
+
+    const payload = (await response.json()) as { data?: TrainSeatMap };
 
     return payload.data ?? null;
   } catch {
@@ -102,19 +122,28 @@ export async function generateMetadata({
 
 export default async function TrainDetailsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const train = await getTrain(id);
+  const [train, seatMap] = await Promise.all([getTrain(id), getSeatMap(id)]);
 
   if (!train) {
     notFound();
   }
 
   const isCancelled = train.status === "cancelled";
-  const isSoldOut = train.availableSeats <= 0;
+  const availableSeats = seatMap?.availableSeats ?? train.availableSeats;
+  const isSoldOut = availableSeats <= 0;
   const canBook = !isCancelled && !isSoldOut;
   const seatPercent =
     train.totalSeats > 0
-      ? Math.min(100, Math.max(0, Math.round((train.availableSeats / train.totalSeats) * 100)))
+      ? Math.min(100, Math.max(0, Math.round((availableSeats / train.totalSeats) * 100)))
       : 0;
+  const seatFares = train.seatClasses.flatMap((seatClass) =>
+    seatClass.categories.map((category) => category.fare),
+  );
+  const seatTypeCount = train.seatClasses.reduce(
+    (sum, seatClass) => sum + seatClass.categories.length,
+    0,
+  );
+  const fromFare = seatFares.length > 0 ? Math.min(...seatFares) : train.ticketPrice;
 
   const seatStatus = isCancelled
     ? {
@@ -221,14 +250,12 @@ export default async function TrainDetailsPage({ params }: { params: Promise<{ i
 
                 <div className="rounded-2xl border border-white/20 bg-white/10 px-5 py-4 backdrop-blur-sm">
                   <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/70">
-                    Fare per seat
+                    {seatTypeCount > 1 ? "Fare from" : "Fare per seat"}
                   </p>
                   <p className="mt-1 text-3xl font-bold text-rail-gold">
-                    {formatCurrency(train.ticketPrice)}
+                    {formatCurrency(fromFare)}
                   </p>
-                  <p className="mt-1 text-xs text-white/65">
-                    {train.availableSeats} seats available
-                  </p>
+                  <p className="mt-1 text-xs text-white/65">{availableSeats} seats available</p>
                 </div>
               </div>
             </header>
@@ -244,188 +271,223 @@ export default async function TrainDetailsPage({ params }: { params: Promise<{ i
               />
             </div>
 
-            <div className="grid gap-8 px-6 py-8 sm:px-10 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-12">
-              <div className="min-w-0 space-y-8">
-                {isCancelled ? (
-                  <div
-                    role="alert"
-                    className="rounded-2xl border border-rail-red/20 bg-rail-red/5 px-4 py-3.5 text-sm text-rail-red-dark"
-                  >
-                    <p className="font-semibold">This train has been cancelled.</p>
-                    <p className="mt-1 text-rail-red-dark/80">
-                      Booking is disabled, but you can still save this train for reference.
-                    </p>
-                  </div>
-                ) : null}
-
-                <section aria-labelledby="journey-heading">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h2
-                      id="journey-heading"
-                      className="text-xs font-semibold uppercase tracking-[0.16em] text-rail-ink-muted"
+            <SeatSelectionProvider disabled={!canBook}>
+              <div className="grid gap-8 px-6 py-8 sm:px-10 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-12">
+                <div className="min-w-0 space-y-8">
+                  {isCancelled ? (
+                    <div
+                      role="alert"
+                      className="rounded-2xl border border-rail-red/20 bg-rail-red/5 px-4 py-3.5 text-sm text-rail-red-dark"
                     >
-                      Journey
-                    </h2>
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-rail-cream px-2.5 py-1 text-[11px] font-semibold text-rail-ink-muted">
-                      <Clock3 className="size-3.5 text-rail-blue" aria-hidden="true" />
-                      {getDuration(train.departureTime, train.arrivalTime)}
-                    </span>
-                  </div>
-
-                  <div className="mt-4 grid gap-5 rounded-2xl border border-rail-border bg-white/60 p-4 sm:grid-cols-[1fr_auto_1fr] sm:items-center sm:gap-6 sm:p-5">
-                    <div>
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-rail-blue">
-                        Departure
-                      </p>
-                      <p className="mt-1 text-3xl font-bold tracking-tight text-rail-ink sm:text-4xl">
-                        {formatTime(train.departureTime)}
-                      </p>
-                      <p className="mt-1 text-sm font-semibold text-rail-ink">{train.from}</p>
-                      <p className="mt-0.5 text-xs text-rail-ink-muted">
-                        {formatDate(train.departureTime)}
+                      <p className="font-semibold">This train has been cancelled.</p>
+                      <p className="mt-1 text-rail-red-dark/80">
+                        Booking is disabled, but you can still save this train for reference.
                       </p>
                     </div>
+                  ) : null}
 
-                    <div className="flex min-w-24 flex-col items-center gap-2">
-                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-rail-ink-muted">
-                        <TrainFront className="size-3.5 text-rail-blue" aria-hidden="true" />
-                        Direct
-                      </span>
-                      <div className="relative h-px w-full bg-rail-border">
-                        <span className="absolute left-0 top-1/2 size-2 -translate-y-1/2 rounded-full bg-rail-blue" />
-                        <span className="absolute left-1/2 top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-rail-blue bg-rail-paper" />
-                        <span className="absolute right-0 top-1/2 size-2 -translate-y-1/2 rounded-full bg-rail-blue" />
-                      </div>
-                      <span className="text-[11px] font-medium text-rail-ink-muted">
+                  <section aria-labelledby="journey-heading">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h2
+                        id="journey-heading"
+                        className="text-xs font-semibold uppercase tracking-[0.16em] text-rail-ink-muted"
+                      >
+                        Journey
+                      </h2>
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-rail-cream px-2.5 py-1 text-[11px] font-semibold text-rail-ink-muted">
+                        <Clock3 className="size-3.5 text-rail-blue" aria-hidden="true" />
                         {getDuration(train.departureTime, train.arrivalTime)}
                       </span>
                     </div>
 
-                    <div className="sm:text-right">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-rail-gold-dark">
-                        Arrival
-                      </p>
-                      <p className="mt-1 text-3xl font-bold tracking-tight text-rail-ink sm:text-4xl">
-                        {formatTime(train.arrivalTime)}
-                      </p>
-                      <p className="mt-1 text-sm font-semibold text-rail-ink">{train.to}</p>
-                      <p className="mt-0.5 text-xs text-rail-ink-muted">
-                        {formatDate(train.arrivalTime)}
-                      </p>
-                    </div>
-                  </div>
-                </section>
+                    <div className="mt-4 grid gap-5 rounded-2xl border border-rail-border bg-white/60 p-4 sm:grid-cols-[1fr_auto_1fr] sm:items-center sm:gap-6 sm:p-5">
+                      <div>
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-rail-blue">
+                          Departure
+                        </p>
+                        <p className="mt-1 text-3xl font-bold tracking-tight text-rail-ink sm:text-4xl">
+                          {formatTime(train.departureTime)}
+                        </p>
+                        <p className="mt-1 text-sm font-semibold text-rail-ink">{train.from}</p>
+                        <p className="mt-0.5 text-xs text-rail-ink-muted">
+                          {formatDate(train.departureTime)}
+                        </p>
+                      </div>
 
-                <section
-                  aria-labelledby="seats-heading"
-                  className="rounded-2xl border border-rail-border bg-rail-cream/50 p-4 sm:p-5"
-                >
-                  <div className="flex flex-wrap items-end justify-between gap-3">
-                    <div>
-                      <h2 id="seats-heading" className="text-sm font-semibold text-rail-ink">
-                        Seat availability
-                      </h2>
-                      <p className="mt-1 text-xs text-rail-ink-muted">
-                        {train.availableSeats} of {train.totalSeats} seats left
-                      </p>
+                      <div className="flex min-w-24 flex-col items-center gap-2">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-rail-ink-muted">
+                          <TrainFront className="size-3.5 text-rail-blue" aria-hidden="true" />
+                          Direct
+                        </span>
+                        <div className="relative h-px w-full bg-rail-border">
+                          <span className="absolute left-0 top-1/2 size-2 -translate-y-1/2 rounded-full bg-rail-blue" />
+                          <span className="absolute left-1/2 top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-rail-blue bg-rail-paper" />
+                          <span className="absolute right-0 top-1/2 size-2 -translate-y-1/2 rounded-full bg-rail-blue" />
+                        </div>
+                        <span className="text-[11px] font-medium text-rail-ink-muted">
+                          {getDuration(train.departureTime, train.arrivalTime)}
+                        </span>
+                      </div>
+
+                      <div className="sm:text-right">
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-rail-gold-dark">
+                          Arrival
+                        </p>
+                        <p className="mt-1 text-3xl font-bold tracking-tight text-rail-ink sm:text-4xl">
+                          {formatTime(train.arrivalTime)}
+                        </p>
+                        <p className="mt-1 text-sm font-semibold text-rail-ink">{train.to}</p>
+                        <p className="mt-0.5 text-xs text-rail-ink-muted">
+                          {formatDate(train.arrivalTime)}
+                        </p>
+                      </div>
                     </div>
-                    <span
-                      className={cn(
-                        "rounded-full px-2.5 py-1 text-[11px] font-semibold",
-                        seatStatus.chipClassName,
-                      )}
-                    >
-                      {seatStatus.label}
-                    </span>
-                  </div>
-                  <div
-                    role="progressbar"
-                    aria-label="Seat availability"
-                    aria-valuemin={0}
-                    aria-valuemax={train.totalSeats}
-                    aria-valuenow={train.availableSeats}
-                    className="mt-3 h-2 overflow-hidden rounded-full bg-rail-border"
+                  </section>
+
+                  <section
+                    aria-labelledby="seats-heading"
+                    className="rounded-2xl border border-rail-border bg-rail-cream/50 p-4 sm:p-5"
                   >
+                    <div className="flex flex-wrap items-end justify-between gap-3">
+                      <div>
+                        <h2 id="seats-heading" className="text-sm font-semibold text-rail-ink">
+                          Seat availability
+                        </h2>
+                        <p className="mt-1 text-xs text-rail-ink-muted">
+                          {availableSeats} of {train.totalSeats} seats left
+                        </p>
+                      </div>
+                      <span
+                        className={cn(
+                          "rounded-full px-2.5 py-1 text-[11px] font-semibold",
+                          seatStatus.chipClassName,
+                        )}
+                      >
+                        {seatStatus.label}
+                      </span>
+                    </div>
                     <div
-                      className={cn("h-full rounded-full", seatStatus.barClassName)}
-                      style={{ width: `${seatPercent}%` }}
-                    />
-                  </div>
-                </section>
+                      role="progressbar"
+                      aria-label="Seat availability"
+                      aria-valuemin={0}
+                      aria-valuemax={train.totalSeats}
+                      aria-valuenow={availableSeats}
+                      className="mt-3 h-2 overflow-hidden rounded-full bg-rail-border"
+                    >
+                      <div
+                        className={cn("h-full rounded-full", seatStatus.barClassName)}
+                        style={{ width: `${seatPercent}%` }}
+                      />
+                    </div>
+                  </section>
 
-                <section aria-labelledby="details-heading">
-                  <h2
-                    id="details-heading"
-                    className="text-xs font-semibold uppercase tracking-[0.16em] text-rail-ink-muted"
-                  >
-                    Train details
-                  </h2>
-                  <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                    <InfoTile
-                      icon={TrainFront}
-                      label="Train number"
-                      value={`#${train.trainNumber}`}
-                    />
-                    <InfoTile
-                      icon={Ticket}
-                      label="Train type"
-                      value={trainTypeLabels[train.trainType]}
-                    />
-                    <InfoTile
-                      icon={Users}
-                      label="Total seats"
-                      value={`${train.totalSeats} seats`}
-                    />
-                    <InfoTile icon={MapPin} label="Route" value={`${train.from} → ${train.to}`} />
-                  </div>
-                </section>
-              </div>
-
-              <aside className="lg:sticky lg:top-24 lg:self-start">
-                <div className="rounded-3xl border border-rail-border bg-rail-cream/70 p-5">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-rail-blue">
-                    Book this journey
-                  </p>
-                  <p className="mt-2 text-2xl font-bold text-rail-ink">
-                    {formatCurrency(train.ticketPrice)}
-                    <span className="ml-1 text-sm font-medium text-rail-ink-muted">/ seat</span>
-                  </p>
-
-                  <div className="mt-4 space-y-1.5 rounded-xl border border-dashed border-rail-border bg-rail-paper px-3.5 py-3 text-xs text-rail-ink-muted">
-                    <p className="flex items-center justify-between gap-3">
-                      <span>Route</span>
-                      <span className="text-right font-semibold text-rail-ink">
-                        {train.from} → {train.to}
+                  <section aria-labelledby="seat-picker-heading">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h2
+                        id="seat-picker-heading"
+                        className="text-xs font-semibold uppercase tracking-[0.16em] text-rail-ink-muted"
+                      >
+                        Choose your seats
+                      </h2>
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-rail-cream px-2.5 py-1 text-[11px] font-semibold text-rail-ink-muted">
+                        <Ticket className="size-3.5 text-rail-blue" aria-hidden="true" />
+                        Up to 6 seats per booking
                       </span>
-                    </p>
-                    <p className="flex items-center justify-between gap-3">
-                      <span>Departs</span>
-                      <span className="text-right font-semibold text-rail-ink">
-                        {formatDateTime(train.departureTime)}
-                      </span>
-                    </p>
-                    <p className="flex items-center justify-between gap-3">
-                      <span>Arrives</span>
-                      <span className="text-right font-semibold text-rail-ink">
-                        {formatDateTime(train.arrivalTime)}
-                      </span>
-                    </p>
-                  </div>
+                    </div>
+                    <div className="mt-4">
+                      {seatMap ? (
+                        <SeatMap
+                          seatMap={seatMap}
+                          disabled={!canBook}
+                          disabledReason={disabledReason}
+                        />
+                      ) : (
+                        <div className="rounded-2xl border border-dashed border-rail-border bg-rail-paper px-4 py-8 text-center text-sm text-rail-ink-muted">
+                          The seat map is unavailable right now. Refresh the page to try again.
+                        </div>
+                      )}
+                    </div>
+                  </section>
 
-                  <div className="mt-4">
-                    <TrainActions
-                      trainId={train.id}
-                      canBook={canBook}
-                      disabledReason={disabledReason}
-                    />
-                  </div>
-
-                  <p className="mt-3 text-center text-[11px] leading-5 text-rail-ink-muted">
-                    Save this train now — booking opens soon.
-                  </p>
+                  <section aria-labelledby="details-heading">
+                    <h2
+                      id="details-heading"
+                      className="text-xs font-semibold uppercase tracking-[0.16em] text-rail-ink-muted"
+                    >
+                      Train details
+                    </h2>
+                    <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                      <InfoTile
+                        icon={TrainFront}
+                        label="Train number"
+                        value={`#${train.trainNumber}`}
+                      />
+                      <InfoTile
+                        icon={Ticket}
+                        label="Train type"
+                        value={trainTypeLabels[train.trainType]}
+                      />
+                      <InfoTile
+                        icon={Users}
+                        label="Total seats"
+                        value={`${train.totalSeats} seats`}
+                      />
+                      <InfoTile icon={MapPin} label="Route" value={`${train.from} → ${train.to}`} />
+                    </div>
+                  </section>
                 </div>
-              </aside>
-            </div>
+
+                <aside className="lg:sticky lg:top-24 lg:self-start">
+                  <div className="rounded-3xl border border-rail-border bg-rail-cream/70 p-5">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-rail-blue">
+                      Book this journey
+                    </p>
+                    <p className="mt-2 flex items-baseline gap-1.5 text-2xl font-bold text-rail-ink">
+                      {seatTypeCount > 1 ? (
+                        <span className="text-xs font-medium uppercase tracking-[0.14em] text-rail-ink-muted">
+                          from
+                        </span>
+                      ) : null}
+                      {formatCurrency(fromFare)}
+                      <span className="text-sm font-medium text-rail-ink-muted">/ seat</span>
+                    </p>
+
+                    <div className="mt-4 space-y-1.5 rounded-xl border border-dashed border-rail-border bg-rail-paper px-3.5 py-3 text-xs text-rail-ink-muted">
+                      <p className="flex items-center justify-between gap-3">
+                        <span>Route</span>
+                        <span className="text-right font-semibold text-rail-ink">
+                          {train.from} → {train.to}
+                        </span>
+                      </p>
+                      <p className="flex items-center justify-between gap-3">
+                        <span>Departs</span>
+                        <span className="text-right font-semibold text-rail-ink">
+                          {formatDateTime(train.departureTime)}
+                        </span>
+                      </p>
+                      <p className="flex items-center justify-between gap-3">
+                        <span>Arrives</span>
+                        <span className="text-right font-semibold text-rail-ink">
+                          {formatDateTime(train.arrivalTime)}
+                        </span>
+                      </p>
+                    </div>
+
+                    <div className="mt-4">
+                      <TrainActions
+                        trainId={train.id}
+                        canBook={canBook}
+                        disabledReason={disabledReason}
+                      />
+                    </div>
+
+                    <p className="mt-3 text-center text-[11px] leading-5 text-rail-ink-muted">
+                      Booking opens soon — save this train to pick up where you left off.
+                    </p>
+                  </div>
+                </aside>
+              </div>
+            </SeatSelectionProvider>
 
             <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-dashed border-rail-border px-6 py-4 text-xs text-rail-ink-muted sm:px-10">
               <p className="inline-flex items-center gap-1.5">

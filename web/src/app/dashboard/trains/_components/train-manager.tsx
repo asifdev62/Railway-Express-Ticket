@@ -54,6 +54,7 @@ import {
   toTrainFormValues,
   toTrainPayload,
   validateTrainForm,
+  type SeatClassFormValue,
   type TrainFormErrors,
   type TrainFormValues,
   type TrainTextField,
@@ -151,6 +152,21 @@ export function TrainManager() {
 
   function updateStatus(value: TrainStatus) {
     setValues((current) => ({ ...current, status: value }));
+    setFeedback(null);
+  }
+
+  function updateSeatClasses(seatClasses: SeatClassFormValue[]) {
+    setValues((current) => ({ ...current, seatClasses }));
+    setErrors((current) => {
+      if (!current.seatClasses && !current.seatClassErrors) {
+        return current;
+      }
+
+      const next = { ...current };
+      delete next.seatClasses;
+      delete next.seatClassErrors;
+      return next;
+    });
     setFeedback(null);
   }
 
@@ -349,6 +365,7 @@ export function TrainManager() {
                 onTextChange={updateText}
                 onTrainTypeChange={updateTrainType}
                 onStatusChange={updateStatus}
+                onSeatClassesChange={updateSeatClasses}
               />
             </form>
           </CardContent>

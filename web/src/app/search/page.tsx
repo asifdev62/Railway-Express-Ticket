@@ -1,14 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import {
-  ArrowRight,
-  ArrowUpRight,
-  CalendarDays,
-  MapPin,
-  Search,
-  TrainFront,
-  Users,
-} from "lucide-react";
+import { ArrowRight, CalendarDays, MapPin, Search, Ticket, TrainFront, Users } from "lucide-react";
 
 import { Footer } from "@/components/footer";
 import { Navbar } from "@/components/navbar";
@@ -294,10 +286,10 @@ export default async function SearchPage({
                           <p className="text-lg font-bold text-rail-blue">
                             {formatCurrency(train.ticketPrice)}
                           </p>
-                          <p className="text-xs text-rail-ink-muted">per seat</p>
-                          <span className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-rail-blue transition-transform group-hover:translate-x-0.5">
-                            View details
-                            <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                          <p className="text-xs text-rail-ink-muted">from, per seat</p>
+                          <span className="mt-2 inline-flex items-center justify-center gap-1.5 rounded-lg bg-rail-blue px-3.5 py-2 text-xs font-semibold text-white transition-colors group-hover:bg-rail-blue-dark">
+                            <Ticket className="size-3.5" aria-hidden="true" />
+                            Book Now
                           </span>
                         </div>
                       </CardContent>

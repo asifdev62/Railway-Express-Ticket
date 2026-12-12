@@ -1,7 +1,9 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { Layers, Plus, Trash2 } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -11,17 +13,35 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { fromDhakaDateTimeInput, toDateTimeLocalValue } from "@/lib/format";
+import { formatCurrency, fromDhakaDateTimeInput, toDateTimeLocalValue } from "@/lib/format";
 import {
   trainStatusLabels,
   trainStatuses,
   trainTypeLabels,
   trainTypes,
+  type SeatClass,
   type Train,
   type TrainPayload,
   type TrainStatus,
   type TrainType,
 } from "@/types/train";
+
+export const MAX_SEAT_CLASSES = 5;
+export const MAX_SEAT_TYPES_PER_CLASS = 8;
+export const MAX_SEATS_PER_CATEGORY = 500;
+
+export type SeatTypeFormValue = {
+  code: string;
+  name: string;
+  seatCount: string;
+  fare: string;
+};
+
+export type SeatClassFormValue = {
+  code: string;
+  name: string;
+  seatTypes: SeatTypeFormValue[];
+};
 
 export type TrainFormValues = {
   trainName: string;
@@ -31,15 +51,24 @@ export type TrainFormValues = {
   to: string;
   departureTime: string;
   arrivalTime: string;
-  totalSeats: string;
   availableSeats: string;
-  ticketPrice: string;
+  seatClasses: SeatClassFormValue[];
   status: TrainStatus;
 };
 
-export type TrainFormErrors = Partial<Record<keyof TrainFormValues, string>>;
+export type SeatTypeErrors = Partial<Record<"name" | "seatCount" | "fare", string>>;
 
-export type TrainTextField = Exclude<keyof TrainFormValues, "trainType" | "status">;
+export type SeatClassErrors = {
+  name?: string;
+  seatTypes?: Record<number, SeatTypeErrors>;
+  summary?: string;
+};
+
+export type TrainFormErrors = Partial<Record<keyof TrainFormValues, string>> & {
+  seatClassErrors?: Record<number, SeatClassErrors>;
+};
+
+export type TrainTextField = Exclude<keyof TrainFormValues, "trainType" | "status" | "seatClasses">;
 
 export const initialTrainFormValues: TrainFormValues = {
   trainName: "",
@@ -49,11 +78,57 @@ export const initialTrainFormValues: TrainFormValues = {
   to: "",
   departureTime: "",
   arrivalTime: "",
-  totalSeats: "",
   availableSeats: "",
-  ticketPrice: "",
+  seatClasses: [
+    {
+      code: "BUSINESS",
+      name: "Business Class (AC)",
+      seatTypes: [
+        { code: "BCCABIN", name: "AC Cabin", seatCount: "80", fare: "1800" },
+        { code: "BCCHAIR", name: "AC Chair", seatCount: "70", fare: "1200" },
+      ],
+    },
+    {
+      code: "FIRST",
+      name: "First Class (Non-AC)",
+      seatTypes: [
+        { code: "FCABIN", name: "First Class Cabin", seatCount: "80", fare: "1100" },
+        { code: "FCHAIR", name: "First Class Chair", seatCount: "70", fare: "800" },
+      ],
+    },
+    {
+      code: "SECOND",
+      name: "Second Class (Non-AC)",
+      seatTypes: [
+        { code: "SCHAIR", name: "Shovan Chair", seatCount: "50", fare: "450" },
+        { code: "BENCH", name: "Bench", seatCount: "50", fare: "350" },
+        { code: "NORMAL", name: "Normal Seat", seatCount: "100", fare: "250" },
+      ],
+    },
+  ],
   status: "active",
 };
+
+function sumSeats(classes: SeatClassFormValue[]) {
+  return classes.reduce(
+    (classSum, seatClass) =>
+      classSum +
+      seatClass.seatTypes.reduce((sum, seatType) => {
+        const seatCount = Number(seatType.seatCount.trim());
+
+        return Number.isInteger(seatCount) && seatCount > 0 ? sum + seatCount : sum;
+      }, 0),
+    0,
+  );
+}
+
+function allFares(classes: SeatClassFormValue[]) {
+  return classes.flatMap((seatClass) =>
+    seatClass.seatTypes
+      .map((seatType) => Number(seatType.fare.trim()))
+      .filter((fare) => Number.isInteger(fare) && fare > 0),
+  );
+}
 
 export function validateTrainForm(values: TrainFormValues): TrainFormErrors {
   const errors: TrainFormErrors = {};
@@ -61,9 +136,8 @@ export function validateTrainForm(values: TrainFormValues): TrainFormErrors {
   const trainNumber = values.trainNumber.trim();
   const from = values.from.trim();
   const to = values.to.trim();
-  const totalSeats = Number(values.totalSeats);
   const availableSeats = Number(values.availableSeats);
-  const ticketPrice = Number(values.ticketPrice);
+  const totalSeats = sumSeats(values.seatClasses);
 
   if (!trainName) {
     errors.trainName = "Enter the train name.";
@@ -106,27 +180,115 @@ export function validateTrainForm(values: TrainFormValues): TrainFormErrors {
     }
   }
 
-  if (!values.totalSeats.trim()) {
-    errors.totalSeats = "Enter the total number of seats.";
-  } else if (!Number.isInteger(totalSeats) || totalSeats < 1) {
-    errors.totalSeats = "Total seats must be a whole number greater than 0.";
+  if (values.seatClasses.length === 0) {
+    errors.seatClasses = "Add at least one seat class.";
+  }
+
+  const seatClassErrors: Record<number, SeatClassErrors> = {};
+
+  values.seatClasses.forEach((seatClass, classIndex) => {
+    const classErrors: SeatClassErrors = {};
+    const className = seatClass.name.trim();
+
+    if (!className) {
+      classErrors.name = "Enter a class name.";
+    } else if (className.length < 2 || className.length > 40) {
+      classErrors.name = "Use 2–40 characters.";
+    }
+
+    if (seatClass.seatTypes.length === 0) {
+      classErrors.summary = "Add at least one seat type.";
+    }
+
+    const seatTypes: Record<number, SeatTypeErrors> = {};
+
+    seatClass.seatTypes.forEach((seatType, seatTypeIndex) => {
+      const row: SeatTypeErrors = {};
+      const name = seatType.name.trim();
+      const seatCount = Number(seatType.seatCount.trim());
+      const fare = Number(seatType.fare.trim());
+
+      if (!name) {
+        row.name = "Enter a seat type name.";
+      } else if (name.length < 2 || name.length > 40) {
+        row.name = "Use 2–40 characters.";
+      }
+
+      if (!seatType.seatCount.trim()) {
+        row.seatCount = "Enter the seat count.";
+      } else if (
+        !Number.isInteger(seatCount) ||
+        seatCount < 1 ||
+        seatCount > MAX_SEATS_PER_CATEGORY
+      ) {
+        row.seatCount = `Use 1–${MAX_SEATS_PER_CATEGORY} seats.`;
+      }
+
+      if (!seatType.fare.trim()) {
+        row.fare = "Enter the fare.";
+      } else if (!Number.isInteger(fare) || fare < 1) {
+        row.fare = "Fare must be at least 1 BDT.";
+      }
+
+      if (Object.keys(row).length > 0) {
+        seatTypes[seatTypeIndex] = row;
+      }
+    });
+
+    if (Object.keys(seatTypes).length > 0) {
+      classErrors.seatTypes = seatTypes;
+    }
+
+    if (Object.keys(classErrors).length > 0) {
+      seatClassErrors[classIndex] = classErrors;
+    }
+  });
+
+  if (Object.keys(seatClassErrors).length > 0) {
+    errors.seatClassErrors = seatClassErrors;
+    errors.seatClasses = "Fix the highlighted seat class and seat type fields.";
   }
 
   if (!values.availableSeats.trim()) {
     errors.availableSeats = "Enter the available seat count.";
   } else if (!Number.isInteger(availableSeats) || availableSeats < 0) {
     errors.availableSeats = "Available seats must be 0 or more.";
-  } else if (Number.isInteger(totalSeats) && totalSeats > 0 && availableSeats > totalSeats) {
-    errors.availableSeats = "Available seats cannot exceed total seats.";
-  }
-
-  if (!values.ticketPrice.trim()) {
-    errors.ticketPrice = "Enter the ticket price.";
-  } else if (!Number.isFinite(ticketPrice) || ticketPrice <= 0) {
-    errors.ticketPrice = "Ticket price must be greater than 0.";
+  } else if (totalSeats > 0 && availableSeats > totalSeats) {
+    errors.availableSeats = "Available seats cannot exceed the seats defined by the seat classes.";
   }
 
   return errors;
+}
+
+function toSeatClassFormValues(train: Train): SeatClassFormValue[] {
+  const classes: SeatClass[] =
+    Array.isArray(train.seatClasses) && train.seatClasses.length > 0
+      ? train.seatClasses
+      : [
+          {
+            code: "GENERAL",
+            name: "General",
+            categories: [
+              {
+                code: "GENERAL",
+                name: "General",
+                seatCount: train.totalSeats,
+                fare: train.ticketPrice,
+              },
+            ],
+          },
+        ];
+
+  return classes.map((seatClass) => ({
+    code: seatClass.code,
+    name: seatClass.name,
+    seatTypes: seatClass.categories.map((category) => ({
+      code: category.code,
+      name: category.name,
+      seatCount: String(category.seatCount),
+      fare: String(category.fare),
+    })),
+  }));
 }
 
 export function toTrainFormValues(train: Train): TrainFormValues {
@@ -138,9 +300,8 @@ export function toTrainFormValues(train: Train): TrainFormValues {
     to: train.to,
     departureTime: toDateTimeLocalValue(train.departureTime),
     arrivalTime: toDateTimeLocalValue(train.arrivalTime),
-    totalSeats: String(train.totalSeats),
     availableSeats: String(train.availableSeats),
-    ticketPrice: String(train.ticketPrice),
+    seatClasses: toSeatClassFormValues(train),
     status: train.status,
   };
 }
@@ -153,6 +314,26 @@ export function toTrainPayload(values: TrainFormValues): TrainPayload {
     throw new Error("Train times must be valid before saving.");
   }
 
+  const seatClasses: SeatClass[] = values.seatClasses.map((seatClass) => ({
+    code: seatClass.code,
+    name: seatClass.name.trim(),
+    categories: seatClass.seatTypes.map((seatType) => ({
+      code: seatType.code,
+      name: seatType.name.trim(),
+      seatCount: Number(seatType.seatCount),
+      fare: Number(seatType.fare),
+    })),
+  }));
+  const totalSeats = seatClasses.reduce(
+    (classSum, seatClass) =>
+      classSum + seatClass.categories.reduce((sum, category) => sum + category.seatCount, 0),
+    0,
+  );
+  const fares = seatClasses.flatMap((seatClass) =>
+    seatClass.categories.map((category) => category.fare),
+  );
+  const ticketPrice = fares.length > 0 ? Math.min(...fares) : 0;
+
   return {
     trainName: values.trainName.trim(),
     trainNumber: values.trainNumber.trim(),
@@ -161,9 +342,10 @@ export function toTrainPayload(values: TrainFormValues): TrainPayload {
     to: values.to.trim(),
     departureTime,
     arrivalTime,
-    totalSeats: Number(values.totalSeats),
+    totalSeats,
     availableSeats: Number(values.availableSeats),
-    ticketPrice: Number(values.ticketPrice),
+    ticketPrice,
+    seatClasses,
     status: values.status,
   };
 }
@@ -200,13 +382,116 @@ export function TrainFields({
   onTextChange,
   onTrainTypeChange,
   onStatusChange,
+  onSeatClassesChange,
 }: {
   values: TrainFormValues;
   errors: TrainFormErrors;
   onTextChange: (field: TrainTextField, value: string) => void;
   onTrainTypeChange: (value: TrainType) => void;
   onStatusChange: (value: TrainStatus) => void;
+  onSeatClassesChange: (seatClasses: SeatClassFormValue[]) => void;
 }) {
+  const totalSeats = sumSeats(values.seatClasses);
+  const fares = allFares(values.seatClasses);
+  const minFare = fares.length > 0 ? Math.min(...fares) : null;
+  const seatTypeCount = values.seatClasses.reduce(
+    (sum, seatClass) => sum + seatClass.seatTypes.length,
+    0,
+  );
+
+  function updateSeatClass(index: number, patch: Partial<SeatClassFormValue>) {
+    onSeatClassesChange(
+      values.seatClasses.map((seatClass, currentIndex) =>
+        currentIndex === index ? { ...seatClass, ...patch } : seatClass,
+      ),
+    );
+  }
+
+  function updateSeatType(
+    classIndex: number,
+    typeIndex: number,
+    patch: Partial<SeatTypeFormValue>,
+  ) {
+    onSeatClassesChange(
+      values.seatClasses.map((seatClass, currentIndex) =>
+        currentIndex === classIndex
+          ? {
+              ...seatClass,
+              seatTypes: seatClass.seatTypes.map((seatType, currentTypeIndex) =>
+                currentTypeIndex === typeIndex ? { ...seatType, ...patch } : seatType,
+              ),
+            }
+          : seatClass,
+      ),
+    );
+  }
+
+  function addSeatClass() {
+    const usedCodes = new Set(values.seatClasses.map((seatClass) => seatClass.code));
+    let counter = values.seatClasses.length + 1;
+    let code = `CLASS${counter}`;
+
+    while (usedCodes.has(code)) {
+      counter += 1;
+      code = `CLASS${counter}`;
+    }
+
+    onSeatClassesChange([
+      ...values.seatClasses,
+      {
+        code,
+        name: "",
+        seatTypes: [{ code: `${code}SEAT`, name: "", seatCount: "", fare: "" }],
+      },
+    ]);
+  }
+
+  function removeSeatClass(index: number) {
+    onSeatClassesChange(values.seatClasses.filter((_, currentIndex) => currentIndex !== index));
+  }
+
+  function addSeatType(classIndex: number) {
+    const usedCodes = new Set(
+      values.seatClasses.flatMap((seatClass) =>
+        seatClass.seatTypes.map((seatType) => seatType.code),
+      ),
+    );
+    let counter = values.seatClasses[classIndex]?.seatTypes.length ?? 0;
+    counter += 1;
+    let code = `SEAT${counter}`;
+
+    while (usedCodes.has(code)) {
+      counter += 1;
+      code = `SEAT${counter}`;
+    }
+
+    onSeatClassesChange(
+      values.seatClasses.map((seatClass, currentIndex) =>
+        currentIndex === classIndex
+          ? {
+              ...seatClass,
+              seatTypes: [...seatClass.seatTypes, { code, name: "", seatCount: "", fare: "" }],
+            }
+          : seatClass,
+      ),
+    );
+  }
+
+  function removeSeatType(classIndex: number, typeIndex: number) {
+    onSeatClassesChange(
+      values.seatClasses.map((seatClass, currentIndex) =>
+        currentIndex === classIndex
+          ? {
+              ...seatClass,
+              seatTypes: seatClass.seatTypes.filter(
+                (_, currentTypeIndex) => currentTypeIndex !== typeIndex,
+              ),
+            }
+          : seatClass,
+      ),
+    );
+  }
+
   return (
     <div className="space-y-5">
       <div className="grid gap-4 sm:grid-cols-2">
@@ -341,22 +626,241 @@ export function TrainFields({
         Departure and arrival times are in Bangladesh time (UTC+6).
       </p>
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Field label="Total seats" htmlFor="totalSeats" error={errors.totalSeats}>
-          <Input
-            id="totalSeats"
-            type="number"
-            min="1"
-            step="1"
-            value={values.totalSeats}
-            onChange={(event) => onTextChange("totalSeats", event.target.value)}
-            placeholder="e.g. 500"
-            aria-invalid={Boolean(errors.totalSeats)}
-            aria-describedby={errors.totalSeats ? "totalSeats-error" : undefined}
-            className="h-10 border-rail-border bg-white"
-          />
-        </Field>
+      <div className="space-y-4 rounded-2xl border border-rail-border bg-rail-cream/50 p-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-rail-ink">
+              <Layers className="size-4 text-rail-blue" aria-hidden="true" />
+              Seat classes &amp; seat types
+            </p>
+            <p className="mt-1 text-xs leading-5 text-rail-ink-muted">
+              Each class becomes a tab on the seat map, and each seat type becomes a coach inside
+              it. Total seats and the starting fare are calculated from this list. Fares should rise
+              from Normal → Bench → Chair → Cabin.
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={addSeatClass}
+            disabled={values.seatClasses.length >= MAX_SEAT_CLASSES}
+            className="border-rail-border bg-white text-rail-ink hover:bg-rail-cream"
+          >
+            <Plus className="size-3.5" aria-hidden="true" />
+            Add class
+          </Button>
+        </div>
 
+        {errors.seatClasses ? (
+          <p role="alert" className="text-xs font-medium text-rail-red">
+            {errors.seatClasses}
+          </p>
+        ) : null}
+
+        <div className="space-y-4">
+          {values.seatClasses.map((seatClass, classIndex) => {
+            const classErrors = errors.seatClassErrors?.[classIndex];
+
+            return (
+              <div
+                key={seatClass.code}
+                className="rounded-xl border border-rail-border bg-white p-3 sm:p-4"
+              >
+                <div className="flex flex-wrap items-end gap-3">
+                  <div className="min-w-0 flex-1">
+                    <Field
+                      label={`Class ${classIndex + 1} name`}
+                      htmlFor={`seatClasses-${classIndex}-name`}
+                      error={classErrors?.name}
+                    >
+                      <Input
+                        id={`seatClasses-${classIndex}-name`}
+                        value={seatClass.name}
+                        onChange={(event) =>
+                          updateSeatClass(classIndex, { name: event.target.value })
+                        }
+                        placeholder="e.g. Air Conditioned"
+                        autoComplete="off"
+                        aria-invalid={Boolean(classErrors?.name)}
+                        aria-describedby={
+                          classErrors?.name ? `seatClasses-${classIndex}-name-error` : undefined
+                        }
+                        className="h-10 border-rail-border bg-white"
+                      />
+                    </Field>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2 pb-0.5">
+                    <span className="rounded-full bg-rail-cream px-2.5 py-1 text-[11px] font-semibold text-rail-ink-muted">
+                      {seatClass.seatTypes.length}{" "}
+                      {seatClass.seatTypes.length === 1 ? "seat type" : "seat types"}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => removeSeatClass(classIndex)}
+                      disabled={values.seatClasses.length <= 1}
+                      aria-label={`Remove ${seatClass.name.trim() || `class ${classIndex + 1}`}`}
+                      className="text-rail-red hover:bg-rail-red/10 hover:text-rail-red-dark"
+                    >
+                      <Trash2 className="size-4" aria-hidden="true" />
+                    </Button>
+                  </div>
+                </div>
+
+                {classErrors?.summary ? (
+                  <p role="alert" className="mt-2 text-xs font-medium text-rail-red">
+                    {classErrors.summary}
+                  </p>
+                ) : null}
+
+                <div className="mt-3 space-y-2">
+                  {seatClass.seatTypes.map((seatType, typeIndex) => {
+                    const rowErrors = classErrors?.seatTypes?.[typeIndex];
+
+                    return (
+                      <div
+                        key={seatType.code}
+                        className="rounded-lg border border-rail-border/80 bg-rail-cream/40 p-2.5"
+                      >
+                        <div className="grid gap-2.5 sm:grid-cols-[minmax(0,1fr)_6.5rem_7.5rem_auto] sm:items-end">
+                          <Field
+                            label="Seat type"
+                            htmlFor={`seatClasses-${classIndex}-types-${typeIndex}-name`}
+                            error={rowErrors?.name}
+                          >
+                            <Input
+                              id={`seatClasses-${classIndex}-types-${typeIndex}-name`}
+                              value={seatType.name}
+                              onChange={(event) =>
+                                updateSeatType(classIndex, typeIndex, {
+                                  name: event.target.value,
+                                })
+                              }
+                              placeholder="e.g. AC Chair"
+                              autoComplete="off"
+                              aria-invalid={Boolean(rowErrors?.name)}
+                              aria-describedby={
+                                rowErrors?.name
+                                  ? `seatClasses-${classIndex}-types-${typeIndex}-name-error`
+                                  : undefined
+                              }
+                              className="h-10 border-rail-border bg-white"
+                            />
+                          </Field>
+
+                          <Field
+                            label="Seats"
+                            htmlFor={`seatClasses-${classIndex}-types-${typeIndex}-seats`}
+                            error={rowErrors?.seatCount}
+                          >
+                            <Input
+                              id={`seatClasses-${classIndex}-types-${typeIndex}-seats`}
+                              type="number"
+                              min="1"
+                              max={MAX_SEATS_PER_CATEGORY}
+                              step="1"
+                              value={seatType.seatCount}
+                              onChange={(event) =>
+                                updateSeatType(classIndex, typeIndex, {
+                                  seatCount: event.target.value,
+                                })
+                              }
+                              placeholder="e.g. 50"
+                              aria-invalid={Boolean(rowErrors?.seatCount)}
+                              aria-describedby={
+                                rowErrors?.seatCount
+                                  ? `seatClasses-${classIndex}-types-${typeIndex}-seats-error`
+                                  : undefined
+                              }
+                              className="h-10 border-rail-border bg-white"
+                            />
+                          </Field>
+
+                          <Field
+                            label="Fare (BDT)"
+                            htmlFor={`seatClasses-${classIndex}-types-${typeIndex}-fare`}
+                            error={rowErrors?.fare}
+                          >
+                            <Input
+                              id={`seatClasses-${classIndex}-types-${typeIndex}-fare`}
+                              type="number"
+                              min="1"
+                              step="1"
+                              value={seatType.fare}
+                              onChange={(event) =>
+                                updateSeatType(classIndex, typeIndex, {
+                                  fare: event.target.value,
+                                })
+                              }
+                              placeholder="e.g. 450"
+                              aria-invalid={Boolean(rowErrors?.fare)}
+                              aria-describedby={
+                                rowErrors?.fare
+                                  ? `seatClasses-${classIndex}-types-${typeIndex}-fare-error`
+                                  : undefined
+                              }
+                              className="h-10 border-rail-border bg-white"
+                            />
+                          </Field>
+
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => removeSeatType(classIndex, typeIndex)}
+                            disabled={seatClass.seatTypes.length <= 1}
+                            aria-label={`Remove ${seatType.name.trim() || "seat type"}`}
+                            className="text-rail-red hover:bg-rail-red/10 hover:text-rail-red-dark"
+                          >
+                            <Trash2 className="size-4" aria-hidden="true" />
+                          </Button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => addSeatType(classIndex)}
+                  disabled={seatClass.seatTypes.length >= MAX_SEAT_TYPES_PER_CLASS}
+                  className="mt-2.5 border-rail-border bg-white text-rail-ink hover:bg-rail-cream"
+                >
+                  <Plus className="size-3.5" aria-hidden="true" />
+                  Add seat type
+                </Button>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed border-rail-border bg-white px-3.5 py-2.5 text-xs text-rail-ink-muted">
+          <span>
+            Classes{" "}
+            <strong className="text-sm font-bold text-rail-ink">{values.seatClasses.length}</strong>
+            <span className="mx-1.5" aria-hidden="true">
+              ·
+            </span>
+            Seat types <strong className="text-sm font-bold text-rail-ink">{seatTypeCount}</strong>
+          </span>
+          <span>
+            Total seats <strong className="text-sm font-bold text-rail-ink">{totalSeats}</strong>
+            <span className="mx-1.5" aria-hidden="true">
+              ·
+            </span>
+            From{" "}
+            <strong className="text-sm font-bold text-rail-ink">
+              {minFare === null ? "—" : formatCurrency(minFare)}
+            </strong>
+          </span>
+        </div>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Available seats" htmlFor="availableSeats" error={errors.availableSeats}>
           <Input
             id="availableSeats"
@@ -365,24 +869,9 @@ export function TrainFields({
             step="1"
             value={values.availableSeats}
             onChange={(event) => onTextChange("availableSeats", event.target.value)}
-            placeholder="e.g. 500"
+            placeholder={totalSeats > 0 ? `e.g. ${totalSeats}` : "e.g. 120"}
             aria-invalid={Boolean(errors.availableSeats)}
             aria-describedby={errors.availableSeats ? "availableSeats-error" : undefined}
-            className="h-10 border-rail-border bg-white"
-          />
-        </Field>
-
-        <Field label="Ticket price (BDT)" htmlFor="ticketPrice" error={errors.ticketPrice}>
-          <Input
-            id="ticketPrice"
-            type="number"
-            min="1"
-            step="1"
-            value={values.ticketPrice}
-            onChange={(event) => onTextChange("ticketPrice", event.target.value)}
-            placeholder="e.g. 750"
-            aria-invalid={Boolean(errors.ticketPrice)}
-            aria-describedby={errors.ticketPrice ? "ticketPrice-error" : undefined}
             className="h-10 border-rail-border bg-white"
           />
         </Field>

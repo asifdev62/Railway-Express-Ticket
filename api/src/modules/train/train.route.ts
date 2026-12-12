@@ -6,6 +6,7 @@ import {
   createTrainController,
   deleteTrainController,
   getTrainByIdController,
+  getTrainSeatMapController,
   getTrains,
   updateTrainController,
 } from "./train.controller";
@@ -13,6 +14,7 @@ import {
 export const trainRouter = Router();
 
 trainRouter.get("/", getTrains);
+trainRouter.get("/:id/seats", getTrainSeatMapController);
 trainRouter.get("/:id", getTrainByIdController);
 trainRouter.post("/", requireRole("admin", "operator"), createTrainController);
 trainRouter.patch("/:id", requireRole("admin", "operator"), updateTrainController);

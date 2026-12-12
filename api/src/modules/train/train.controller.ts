@@ -1,10 +1,203 @@
 import type { Request, Response } from "express";
 
-import { isTrainStatus, isTrainType, type TrainInput } from "./train.model";
-import { createTrain, deleteTrain, getTrainById, listTrains, updateTrain } from "./train.service";
+import {
+  isTrainStatus,
+  isTrainType,
+  type SeatCategory,
+  type SeatClass,
+  type TrainInput,
+} from "./train.model";
+import {
+  createTrain,
+  deleteTrain,
+  getTrainById,
+  getTrainSeatMap,
+  listTrains,
+  updateTrain,
+} from "./train.service";
+
+const MAX_SEAT_CLASSES = 5;
+const MAX_SEAT_TYPES_PER_CLASS = 8;
+const MAX_SEATS_PER_CATEGORY = 500;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
+}
+
+function toCode(name: string, fallbackPrefix: string, index: number) {
+  const base = name
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "")
+    .slice(0, 12);
+
+  return base.length >= 2 ? base : `${fallbackPrefix}${index + 1}`;
+}
+
+function parseSeatCategories(
+  value: unknown,
+  seatClassName: string,
+  usedCodes: Set<string>,
+): { categories: SeatCategory[] } | { error: string } {
+  if (!Array.isArray(value) || value.length === 0) {
+    return { error: `Seat class "${seatClassName}" needs at least one seat type.` };
+  }
+
+  if (value.length > MAX_SEAT_TYPES_PER_CLASS) {
+    return {
+      error: `Seat class "${seatClassName}" can have at most ${MAX_SEAT_TYPES_PER_CLASS} seat types.`,
+    };
+  }
+
+  const categories: SeatCategory[] = [];
+
+  for (const [index, raw] of value.entries()) {
+    if (!isRecord(raw)) {
+      return { error: `Seat type ${index + 1} in "${seatClassName}" must be an object.` };
+    }
+
+    const name = typeof raw.name === "string" ? raw.name.trim() : "";
+
+    if (name.length < 2 || name.length > 40) {
+      return {
+        error: `Seat type ${index + 1} in "${seatClassName}" needs a name of 2–40 characters.`,
+      };
+    }
+
+    const explicitCode =
+      typeof raw.code === "string" && raw.code.trim() ? raw.code.trim().toUpperCase() : undefined;
+    let code = explicitCode ?? toCode(name, "SEAT", index);
+
+    if (!/^[A-Z0-9]{2,12}$/.test(code)) {
+      return {
+        error: `Seat type "${name}" code must use 2–12 letters or numbers.`,
+      };
+    }
+
+    let suffix = 2;
+
+    while (usedCodes.has(code)) {
+      if (explicitCode) {
+        return { error: `Seat type code "${code}" is used more than once.` };
+      }
+
+      code = `${toCode(name, "SEAT", index).slice(0, 10)}${suffix}`;
+      suffix += 1;
+    }
+
+    usedCodes.add(code);
+
+    const seatCount = raw.seatCount;
+
+    if (
+      typeof seatCount !== "number" ||
+      !Number.isInteger(seatCount) ||
+      seatCount < 1 ||
+      seatCount > MAX_SEATS_PER_CATEGORY
+    ) {
+      return {
+        error: `Seat type "${name}" needs a whole number of seats between 1 and ${MAX_SEATS_PER_CATEGORY}.`,
+      };
+    }
+
+    const fare = raw.fare;
+
+    if (typeof fare !== "number" || !Number.isInteger(fare) || fare < 1) {
+      return { error: `Seat type "${name}" needs a fare of at least 1 BDT.` };
+    }
+
+    categories.push({ code, name, seatCount, fare });
+  }
+
+  return { categories };
+}
+
+function parseSeatClasses(
+  value: unknown,
+  totalSeats: number,
+  ticketPrice: number,
+): { classes: SeatClass[] } | { error: string } {
+  if (value === undefined || value === null) {
+    return {
+      classes: [
+        {
+          code: "GENERAL",
+          name: "General",
+          categories: [
+            { code: "GENERAL", name: "General", seatCount: totalSeats, fare: ticketPrice },
+          ],
+        },
+      ],
+    };
+  }
+
+  if (!Array.isArray(value) || value.length === 0) {
+    return { error: "Add at least one seat class." };
+  }
+
+  if (value.length > MAX_SEAT_CLASSES) {
+    return { error: `Use at most ${MAX_SEAT_CLASSES} seat classes.` };
+  }
+
+  const classes: SeatClass[] = [];
+  const classCodes = new Set<string>();
+  const categoryCodes = new Set<string>();
+
+  for (const [classIndex, rawClass] of value.entries()) {
+    if (!isRecord(rawClass)) {
+      return { error: `Seat class ${classIndex + 1} must be an object.` };
+    }
+
+    const name = typeof rawClass.name === "string" ? rawClass.name.trim() : "";
+
+    if (name.length < 2 || name.length > 40) {
+      return { error: `Seat class ${classIndex + 1} needs a name of 2–40 characters.` };
+    }
+
+    const explicitCode =
+      typeof rawClass.code === "string" && rawClass.code.trim()
+        ? rawClass.code.trim().toUpperCase()
+        : undefined;
+    let code = explicitCode ?? toCode(name, "CLASS", classIndex);
+
+    if (!/^[A-Z0-9]{2,12}$/.test(code)) {
+      return { error: `Seat class "${name}" code must use 2–12 letters or numbers.` };
+    }
+
+    let suffix = 2;
+
+    while (classCodes.has(code)) {
+      if (explicitCode) {
+        return { error: `Seat class code "${code}" is used more than once.` };
+      }
+
+      code = `${toCode(name, "CLASS", classIndex).slice(0, 10)}${suffix}`;
+      suffix += 1;
+    }
+
+    classCodes.add(code);
+
+    const parsedCategories = parseSeatCategories(rawClass.categories, name, categoryCodes);
+
+    if ("error" in parsedCategories) {
+      return { error: parsedCategories.error };
+    }
+
+    classes.push({ code, name, categories: parsedCategories.categories });
+  }
+
+  const seatsAcrossClasses = classes.reduce(
+    (classSum, seatClass) =>
+      classSum + seatClass.categories.reduce((sum, category) => sum + category.seatCount, 0),
+    0,
+  );
+
+  if (seatsAcrossClasses !== totalSeats) {
+    return {
+      error: `Seat types add up to ${seatsAcrossClasses} seats, but total seats is ${totalSeats}.`,
+    };
+  }
+
+  return { classes };
 }
 
 function parseDate(value: unknown): Date | null {
@@ -94,6 +287,12 @@ function parseTrainInput(value: unknown): { input: TrainInput } | { error: strin
     return { error: "Status must be active or cancelled." };
   }
 
+  const parsedClasses = parseSeatClasses(value.seatClasses, totalSeats, ticketPrice);
+
+  if ("error" in parsedClasses) {
+    return { error: parsedClasses.error };
+  }
+
   return {
     input: {
       trainName,
@@ -106,6 +305,7 @@ function parseTrainInput(value: unknown): { input: TrainInput } | { error: strin
       totalSeats,
       availableSeats,
       ticketPrice,
+      seatClasses: parsedClasses.classes,
       status,
     },
   };
@@ -155,6 +355,20 @@ export async function getTrainByIdController(req: Request, res: Response) {
   }
 
   res.json({ data: train });
+}
+
+export async function getTrainSeatMapController(req: Request, res: Response) {
+  const id = typeof req.params.id === "string" ? req.params.id : "";
+  const seatMap = await getTrainSeatMap(id);
+
+  if (!seatMap) {
+    res.status(404).json({
+      error: { code: "TRAIN_NOT_FOUND", message: "The requested train does not exist." },
+    });
+    return;
+  }
+
+  res.json({ data: seatMap });
 }
 
 export async function createTrainController(req: Request, res: Response) {
